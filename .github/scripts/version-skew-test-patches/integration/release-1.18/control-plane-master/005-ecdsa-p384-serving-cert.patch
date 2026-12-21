@@ -1,0 +1,66 @@
+diff --git a/tests/integration/framework/cert/cert.go b/tests/integration/framework/cert/cert.go
+index 2534ee9f0..adf2418b6 100644
+--- a/tests/integration/framework/cert/cert.go
++++ b/tests/integration/framework/cert/cert.go
+@@ -15,7 +15,9 @@ package cert
+ 
+ import (
+ 	"context"
++	"crypto/ecdsa"
+ 	"crypto/ed25519"
++	"crypto/elliptic"
+ 	"crypto/rsa"
+ 	cryptotls "crypto/tls"
+ 	"crypto/x509"
+@@ -86,6 +88,18 @@ func AssertEd25519ServingCert(t *testing.T, ctx context.Context, addr string) {
+ 	assert.True(t, ok, "%s serving cert public key should be ed25519.PublicKey, got %T", addr, cert.PublicKey)
+ }
+ 
++// AssertECDSAP384ServingCert asserts that the TLS server at addr presents a
++// leaf certificate whose public key is an ECDSA P-384 key, the default
++// workload key algorithm.
++func AssertECDSAP384ServingCert(t *testing.T, ctx context.Context, addr string) {
++	t.Helper()
++	cert := CaptureServingCert(t, ctx, addr)
++	key, ok := cert.PublicKey.(*ecdsa.PublicKey)
++	if assert.True(t, ok, "%s serving cert public key should be *ecdsa.PublicKey, got %T", addr, cert.PublicKey) {
++		assert.Equal(t, elliptic.P384(), key.Curve, "%s serving cert curve", addr)
++	}
++}
++
+ // AssertRSAServingCert asserts that the TLS server at addr presents a leaf
+ // certificate whose public key is an RSA key.
+ func AssertRSAServingCert(t *testing.T, ctx context.Context, addr string) {
+diff --git a/tests/integration/suite/placement/servingcerted.go b/tests/integration/suite/placement/servingcerted.go
+index 0a7fb8c37..b8cc3c84a 100644
+--- a/tests/integration/suite/placement/servingcerted.go
++++ b/tests/integration/suite/placement/servingcerted.go
+@@ -46,5 +46,5 @@ func (s *servingcerted) Setup(t *testing.T) []framework.Option {
+ func (s *servingcerted) Run(t *testing.T, ctx context.Context) {
+ 	s.sentry.WaitUntilRunning(t, ctx)
+ 	s.placement.WaitUntilRunning(t, ctx)
+-	cert.AssertEd25519ServingCert(t, ctx, s.placement.Address())
++	cert.AssertECDSAP384ServingCert(t, ctx, s.placement.Address())
+ }
+diff --git a/tests/integration/suite/scheduler/servingcerted.go b/tests/integration/suite/scheduler/servingcerted.go
+index 64dd84724..1128b79a3 100644
+--- a/tests/integration/suite/scheduler/servingcerted.go
++++ b/tests/integration/suite/scheduler/servingcerted.go
+@@ -47,5 +47,5 @@ func (s *servingcerted) Setup(t *testing.T) []framework.Option {
+ func (s *servingcerted) Run(t *testing.T, ctx context.Context) {
+ 	s.sentry.WaitUntilRunning(t, ctx)
+ 	s.scheduler.WaitUntilRunning(t, ctx)
+-	cert.AssertEd25519ServingCert(t, ctx, s.scheduler.Address())
++	cert.AssertECDSAP384ServingCert(t, ctx, s.scheduler.Address())
+ }
+diff --git a/tests/integration/suite/sentry/servingcerted.go b/tests/integration/suite/sentry/servingcerted.go
+index add7a6466..084cc0fcd 100644
+--- a/tests/integration/suite/sentry/servingcerted.go
++++ b/tests/integration/suite/sentry/servingcerted.go
+@@ -41,5 +41,5 @@ func (s *servingcerted) Setup(t *testing.T) []framework.Option {
+ 
+ func (s *servingcerted) Run(t *testing.T, ctx context.Context) {
+ 	s.sentry.WaitUntilRunning(t, ctx)
+-	cert.AssertEd25519ServingCert(t, ctx, "localhost:"+strconv.Itoa(s.sentry.Port()))
++	cert.AssertECDSAP384ServingCert(t, ctx, "localhost:"+strconv.Itoa(s.sentry.Port()))
+ }

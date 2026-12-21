@@ -1,0 +1,44 @@
+diff --git a/tests/integration/framework/cert/cert.go b/tests/integration/framework/cert/cert.go
+index 2534ee9f0..adf2418b6 100644
+--- a/tests/integration/framework/cert/cert.go
++++ b/tests/integration/framework/cert/cert.go
+@@ -15,7 +15,9 @@ package cert
+ 
+ import (
+ 	"context"
++	"crypto/ecdsa"
+ 	"crypto/ed25519"
++	"crypto/elliptic"
+ 	"crypto/rsa"
+ 	cryptotls "crypto/tls"
+ 	"crypto/x509"
+@@ -86,6 +88,18 @@ func AssertEd25519ServingCert(t *testing.T, ctx context.Context, addr string) {
+ 	assert.True(t, ok, "%s serving cert public key should be ed25519.PublicKey, got %T", addr, cert.PublicKey)
+ }
+ 
++// AssertECDSAP384ServingCert asserts that the TLS server at addr presents a
++// leaf certificate whose public key is an ECDSA P-384 key, the default
++// workload key algorithm.
++func AssertECDSAP384ServingCert(t *testing.T, ctx context.Context, addr string) {
++	t.Helper()
++	cert := CaptureServingCert(t, ctx, addr)
++	key, ok := cert.PublicKey.(*ecdsa.PublicKey)
++	if assert.True(t, ok, "%s serving cert public key should be *ecdsa.PublicKey, got %T", addr, cert.PublicKey) {
++		assert.Equal(t, elliptic.P384(), key.Curve, "%s serving cert curve", addr)
++	}
++}
++
+ // AssertRSAServingCert asserts that the TLS server at addr presents a leaf
+ // certificate whose public key is an RSA key.
+ func AssertRSAServingCert(t *testing.T, ctx context.Context, addr string) {
+diff --git a/tests/integration/suite/daprd/mtls/servingcerted.go b/tests/integration/suite/daprd/mtls/servingcerted.go
+index 0f3fa6810..c5dfba1ba 100644
+--- a/tests/integration/suite/daprd/mtls/servingcerted.go
++++ b/tests/integration/suite/daprd/mtls/servingcerted.go
+@@ -51,5 +51,5 @@ func (s *servingcerted) Run(t *testing.T, ctx context.Context) {
+ 	s.sentry.WaitUntilRunning(t, ctx)
+ 	s.daprd.WaitUntilRunning(t, ctx)
+ 
+-	cert.AssertEd25519ServingCert(t, ctx, "localhost:"+strconv.Itoa(s.daprd.InternalGRPCPort()))
++	cert.AssertECDSAP384ServingCert(t, ctx, "localhost:"+strconv.Itoa(s.daprd.InternalGRPCPort()))
+ }
